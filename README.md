@@ -17,10 +17,9 @@
 **Main Screen Displayed:** **`MainMessageList()`**  
 - The app connects to a public REST API, retrieves JSON data, and displays them in a clean, declarative **Jetpack Compose UI**.
 - It demonstrates:
-- The core UI is the **`MainMessageList()`** composable, which presents data fetched from the API through multiple layers 
-> — **data**, **domain**, and **presentation**.
-
-> — adhering to **Clean Architecture** principles.
+- The core UI is the **`MainMessageList()`** composable, which presents data fetched from the API through multiple layers.
+    - **data**, **domain**, and **presentation**.
+    - adhering to **Clean Architecture** principles.
 
 **Also it shows:**
 - Clean separation between **UI, ViewModel, Repository, and Network layers**.
