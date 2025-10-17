@@ -83,6 +83,22 @@ Each layer is **independent**:
 
 ---
 
+## 🧠 Reactive State Management
+
+The **`UiState`** sealed class manages state transitions:
+```kotlin
+sealed class UiState {
+    object Loading : UiState()
+    data class Success(val data: MessageApiJsonData) : UiState()
+    data class Error(val message: String) : UiState()
+}
+```
+
+The ViewModel exposes this state as a StateFlow, observed in Compose with **`collectAsState()`**:
+- **`val state = viewModel.uiState.collectAsState()`**
+
+---
+
 ## ⚙️ Dependencies
 Add these to your **`build.gradle.kts`** (Kotlin DSL):
 
