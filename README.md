@@ -190,3 +190,160 @@ The app displays:
 - [Jetpack Compose Docs](https://developer.android.com/compose).
 - [Retrofit Documentation](https://square.github.io/retrofit/).
 - [Kotlin Coroutines](https://kotlinlang.org/docs/coroutines-overview.html).
+
+---
+
+# How this project follows Clean Architecture — clear comparison with the previous implementation
+- Below I am explaining, step-by-step and with concrete examples from this code, how the **clean architecture** version improves structure, testability and maintainability compared to the previous (monolithic MVVM) implementation.
+
+---
+
+## High-level summary (one-liner)
+
+**Previous Version: (https://github.com/JetpackComposeCrashCourse/BreedsMVVMArchitectureProjectApp/tree/main)**
+- ViewModel directly constructed a concrete repository which directly used Retrofit singletons and concrete network models → tightly coupled, hard to test, responsibilities mixed.
+
+**Clean architecture:**
+- Responsibilities are split into layers (Presentation → Domain → Data).
+- The ViewModel depends only on a use-case (domain abstraction).
+- The data layer implements repository interfaces and provides Retrofit through DI.
+- Dependencies point inward (toward domain abstractions).
+- This enables easy testing, swapping implementations, and single-responsibility classes.
+
+---
+
+## Architectural diagram (flow)
+```
+UI / Composables
+      ↓
+MessageViewModel  (Presentation layer)
+      ↓ (depends on)
+GetBreedsUseCase   (Domain / UseCase layer)   ← business logic / orchestration
+      ↓ (depends on)
+MessageRepository (interface in Domain)
+      ↑ (implemented by)
+MessageRepositoryImpl (Data layer)
+      ↓
+MessageRemoteDataSource → RetrofitAPI → Network
+```
+---
+
+## Concrete differences (old vs new)
+### 1) Dependency direction & inversion
+- **Old:**
+```
+class MessageRepository {
+    private val retrofitAPI = RetrofitHelper.getInstance()?.create(RetrofitAPI::class.java)
+    suspend fun fetchMessages(): Response<...>? = retrofitAPI?.getBreeds()
+}
+class MessageViewModel : ViewModel() {
+    private val repository = MessageRepository()   // created directly here
+}
+```
+
+- ViewModel constructs concrete repository which constructs Retrofit → **high coupling**.
+
+- **New (Clean):**
+    - Domain defines **`MessageRepository`** interface.
+    - Data layer implements **`MessageRepositoryImpl`**.
+    - ViewModel depends on **`GetBreeds UseCase`** (which depends on **`MessageRepository`**).
+    - Dependencies are injected (via Hilt/AppModule) so ViewModel does **not** know about Retrofit or implementation details.
+    - This implements **Dependency Inversion Principle**: high-level modules (ViewModel/UseCase) depend on abstractions.
+
+### 2) Single Responsibility & Separation of Concerns
+- **Old:**
+    - Repository handled network creation + data fetch + mapping (mixed responsibilities).
+- **New:**
+    - **`RetrofitHelper`** → only builds Retrofit (if used).
+    - **`MessageRemoteDataSource`** → encapsulates Retrofit API calls.
+    - **`MessageRepositoryImpl`** → maps API models to domain models and decides data strategy (could add caching later).
+    - **`GetBreedsUseCase`** → contains business logic / rules (e.g., filtering, transformation, retries if needed).
+    - **`MessageViewModel`** → UI state orchestration and coroutine scope only.
+- Each class now has one clear job.
+
+### 3) Domain layer & business rules separation
+- **Old:**
+    - No clear domain layer; your business logic often lived in ViewModel or Repository.
+- **New:**
+    - **`GetBreedsUseCase`** is the domain boundary where business rules live.
+    - Domain models (e.g., **`Breed`**) are independent of network DTOs.
+    - This protects business rules from changing network shapes.
+
+### 4) Model separation (Data vs Domain models)
+- **Old:**
+    - Used API models directly in UI (e.g., **`MessageApiJsonData`** shown in UI).
+- **New:**
+    - Data models (**`MessageApiJsonData`**) are in **`data/model`**.
+    - Domain models (**`Breed`**) are in **`domain/model`**.
+    - **`MessageRepositoryImpl`** transforms data models → domain models. UI consumes domain models only.
+    - This avoids leaking network/serialization details into UI or domain logic.
+
+### 5) Testability
+- **Old:**
+    - Hard to unit test **`MessageViewModel`** because it instantiates **`MessageRepository`** and **`Retrofit`** internally.
+- **New:**
+    - **`MessageViewModel`** depends on **`GetBreedsUseCase`** (constructor-injected). In tests you can supply a fake or mocked use case.
+    - **`GetBreedsUseCase`** depends on **`MessageRepository`** (interface) — you can mock the repository and unit test the use case independently.
+    - Data layer classes can be tested with real or fake **`Retrofit`** using **`MockWebServer`**.
+    - With Hilt, you can swap modules for testing. All leads to **isolated, fast unit tests**.
+
+### 6) Extensibility and swapping implementations
+- Want to add caching, database, or fallback to another API?
+    - Implement another **`MessageRepository`** or add a **`CombinedRepository`** that composes remote + local. UI and domain code remain unchanged.
+- Want to change HTTP client? Swap data module—no UI/domain change.
+
+### 7) Better error handling & explicit flows
+- **New:**
+    - UseCase can standardize error handling and map network errors to domain errors; ViewModel exposes **`UiState`** (**`Loading/Success/Error`**) as **`StateFlow`**, making UI reaction explicit and consistent.
+
+### 8) Dependency Injection (Hilt)
+- **New:**
+    - **`AppModule`** provides Retrofit, API, RemoteDataSource, RepositoryImpl, UseCase. Hilt resolves and injects dependencies. This removes manual wiring and simplifies construction for production & tests.
+
+---
+
+### Example: how a request runs now (step-by-step)
+1. UI triggers ViewModel (or ViewModel triggers on init).
+2. **`MessageViewModel`** calls **`getBreedsUseCase()`** inside **`viewModelScope`**.
+3. **`GetBreedsUseCase`** calls **`messageRepository.getAllBreeds()`**.
+4. **`MessageRepositoryImpl`** calls **`MessageRemoteDataSource.fetchMessages()`** which calls Retrofit API.
+5. The response DTO (**`MessageApiJsonData`**) is mapped into domain **`List<Breed>`**.
+6. UseCase returns domain list; ViewModel updates **`MutableStateFlow<UiState>`**.
+7. UI collects **`uiState`** and renders.
+
+Dependencies always flow inward from outer layers to inner layer abstractions.
+
+---
+
+### Practical benefits you’ll notice immediately
+- **Unit tests become trivial** (mock repository or usecase) — faster CI feedback.
+- **Maintenance:** adding new features (caching, offline mode, logging) is localized to the data layer.
+- **Swapability:** you can replace remote API with local DB or a fake for debugging without touching UI.
+- **Readability:** small classes that do one job are easier to review and reason about.
+- **Scalability:** as app grows, this structure prevents a “big ball of mud”.
+
+---
+
+### Quick comparison table
+
+| **Concern** | **Old Implementation** | **Clean Architecture Implementation** |
+|--------|------------|-------------|
+| ViewModel dependencies | Constructs repository & Retrofit → tightly coupled | Injected use case; no Retrofit knowledge |
+| Location of business logic | Spread across ViewModel/Repo | Centralized in UseCase/domain layer |
+| Testability | Hard (many concrete constructions) | Easy (mock/intercept interfaces) |
+| Model leakage | API models used in UI | API models mapped to domain models |
+| Adding caching or new data sources | Hard, invasive changes | Implement repository alternative or extend data layer |
+| Dependency management | Manual singletons | Hilt DI, modular providers |
+
+
+---
+
+### Final note — best practices to keep
+- Keep domain models free from Android/framework types; they should be plain Kotlin data classes.
+- Keep UseCases small and focused on a single business action.
+- Keep data layer responsible for mapping and low-level details (serialization, caching).
+- Test each layer in isolation:
+    - Unit test UseCases with mocked repositories.
+    - Unit test ViewModel with a fake UseCase.
+    - Integration tests for the Data layer with **MockWebServer**.
+- Use Hilt (or other DI) to wire modules for production and tests.
