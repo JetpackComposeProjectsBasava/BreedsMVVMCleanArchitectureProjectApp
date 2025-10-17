@@ -2,7 +2,7 @@
 - BreedsMVVMArchitectureProjectApp
 
 ## Main ScreenShot
-<img width="468" height="1001" alt="image" src="https://github.com/user-attachments/assets/4fdc7a22-de8b-46b5-a1d6-dab31a9221d0" />
+<img width="234" height="500" alt="image" src="https://github.com/user-attachments/assets/4fdc7a22-de8b-46b5-a1d6-dab31a9221d0" />
 
 ---
 
