@@ -1,5 +1,5 @@
-# BreedsMVVMArchitectureProjectApp
-- BreedsMVVMArchitectureProjectApp
+# BreedsMVVMCleanArchitectureProjectApp
+- BreedsMVVMCleanArchitectureProjectApp
 
 ## Main ScreenShot
 <img width="234" height="500" alt="image" src="https://github.com/user-attachments/assets/4fdc7a22-de8b-46b5-a1d6-dab31a9221d0" />
